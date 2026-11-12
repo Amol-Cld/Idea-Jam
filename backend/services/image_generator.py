@@ -3,39 +3,44 @@ from __future__ import annotations
 from threading import Lock
 
 import torch
-from diffusers import StableDiffusionPipeline
 from PIL import Image
 
 
 class ImageGenerator:
-    _instance: "ImageGenerator | None" = None
-    _lock = Lock()
+    _instance: ImageGenerator | None = None
+    _init_lock = Lock()
 
-    def __new__(cls) -> "ImageGenerator":
-        with cls._lock:
+    def __new__(cls) -> ImageGenerator:
+        with cls._init_lock:
             if cls._instance is None:
                 cls._instance = super().__new__(cls)
-                cls._instance._initialized = False
+                cls._instance._model_loaded = False
+                cls._instance._load_lock = Lock()
         return cls._instance
 
-    def __init__(self) -> None:
-        if self._initialized:
+    def _ensure_model_loaded(self) -> None:
+        if self._model_loaded:
             return
+
+        with self._load_lock:
+            if self._model_loaded:
+                return
+            self._load_model()
+            self._model_loaded = True
+
+    def _load_model(self) -> None:
+        from diffusers import StableDiffusionPipeline
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         torch_dtype = torch.float16 if self.device == "cuda" else torch.float32
 
-        # Load model
         self.pipe = StableDiffusionPipeline.from_pretrained(
             "runwayml/stable-diffusion-v1-5",
             torch_dtype=torch_dtype,
             use_safetensors=True,
         )
-
-        # Memory optimization
         self.pipe.enable_attention_slicing()
 
-        # Move to device
         if self.device == "cuda":
             if hasattr(self.pipe, "enable_model_cpu_offload"):
                 try:
@@ -45,20 +50,18 @@ class ImageGenerator:
             else:
                 self.pipe = self.pipe.to("cuda")
 
-        # 🔥 Warmup (prevents first-call lag)
         try:
             self.pipe("warmup", num_inference_steps=1)
         except Exception:
             pass
-
-        self._initialized = True
 
     def generate(self, prompt: str) -> Image.Image:
         cleaned_prompt = (prompt or "").strip()
         if not cleaned_prompt:
             raise ValueError("Prompt cannot be empty.")
 
-        # 🔥 Seed for reproducibility
+        self._ensure_model_loaded()
+
         generator = torch.Generator(device=self.device).manual_seed(42)
 
         with torch.inference_mode():

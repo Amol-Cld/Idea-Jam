@@ -13,7 +13,6 @@ from services.watermark_pipeline import apply_semantic_watermark
 
 
 router = APIRouter()
-generator = ImageGenerator()
 
 
 def _extract_prompt(form_prompt: Optional[str], request_json: object) -> str:
@@ -49,7 +48,7 @@ async def generate_route(request: Request, prompt: Optional[str] = Form(None)) -
     final_prompt = _extract_prompt(prompt, request_json)
 
     try:
-        image = generator.generate(final_prompt)
+        image = ImageGenerator().generate(final_prompt)
         image_rgb = np.array(image.convert("RGB"))
         image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
         marked_bgr, _, _ = apply_semantic_watermark(image_bgr)

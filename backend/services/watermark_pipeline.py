@@ -39,5 +39,5 @@ def apply_semantic_watermark(image_bgr: np.ndarray) -> tuple[np.ndarray, BBox, s
 
     embedding = feature_extractor.extract_embedding(roi)
     signature = build_signature(embedding, SECRET_KEY)
-    marked = embed_watermark(image_bgr, bbox, signature)
+    marked = embed_watermark(image_bgr, bbox, signature, SECRET_KEY)
     return marked, bbox, signature

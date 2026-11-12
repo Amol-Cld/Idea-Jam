@@ -3,7 +3,7 @@ from fastapi.responses import Response
 import cv2
 import numpy as np
 
-from services.attacks import attack_compress, attack_crop, attack_noise
+from services.attacks import ATTACK_HANDLERS, ATTACK_TYPES
 from services.watermark_encoder import image_to_bytes
 
 
@@ -23,19 +23,20 @@ def _decode_upload_to_bgr(payload: bytes) -> np.ndarray:
 @router.post("/attack")
 async def attack_route(
     image: UploadFile = File(...),
-    type: str = Query(..., pattern="^(crop|compress|noise)$"),
+    type: str = Query(..., pattern="^(crop|compress|noise|resize|rotate|blur|brightness)$"),
 ) -> Response:
     try:
         payload = await image.read()
         input_bgr = _decode_upload_to_bgr(payload)
 
-        if type == "crop":
-            output_bgr = attack_crop(input_bgr)
-        elif type == "compress":
-            output_bgr = attack_compress(input_bgr, jpeg_quality=30)
-        else:
-            output_bgr = attack_noise(input_bgr)
+        handler = ATTACK_HANDLERS.get(type)
+        if handler is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Field 'type' must be one of: {', '.join(ATTACK_TYPES)}.",
+            )
 
+        output_bgr = handler(input_bgr)
         output = image_to_bytes(output_bgr, ext=".png")
         return Response(content=output, media_type="image/png")
     except HTTPException:
@@ -44,4 +45,3 @@ async def attack_route(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Attack failed: {exc}") from exc
-

@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 
 import { buildBackendUrl } from "@/lib/backend";
 
-const allowedAttackTypes = new Set(["crop", "compress", "noise"]);
+const allowedAttackTypes = new Set([
+  "crop",
+  "compress",
+  "noise",
+  "resize",
+  "rotate",
+  "blur",
+  "brightness",
+]);
 
 export async function POST(request: Request) {
   const incomingFormData = await request.formData();
@@ -15,7 +23,7 @@ export async function POST(request: Request) {
 
   if (typeof attackType !== "string" || !allowedAttackTypes.has(attackType)) {
     return NextResponse.json(
-      { detail: "Field 'type' must be one of: crop, compress, noise." },
+      { detail: "Field 'type' must be one of: crop, compress, noise, resize, rotate, blur, brightness." },
       { status: 400 },
     );
   }
